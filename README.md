@@ -42,21 +42,21 @@
 1. Clone the repository:
 
    ```bash
-git clone https://github.com/VladCraft228/etoilet-pwa.git
-cd etoilet-pwa
+   git clone https://github.com/VladCraft228/etoilet-pwa.git
+   cd etoilet-pwa
    ```
 
 2. Install dependencies:
 
    ```bash
-npm install
+   npm install
    ```
 
 3. Create a `.env` file in the project root:
 
    ```dotenv
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
    ```
 
    - `VITE_SUPABASE_URL` is the URL of your Supabase project.
@@ -65,7 +65,7 @@ VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 4. Start the development server:
 
    ```bash
-npm run dev
+   npm run dev
    ```
 
 Vite exposes the app on the local network by default.
