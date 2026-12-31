@@ -1,6 +1,7 @@
 import * as turf from '@turf/turf'
 import type { Toilet } from '../../types'
-import { average, median } from './math'
+import { average, median } from './math.ts'
+import { downloadFile, escapeHtml } from './download.ts'
 
 export interface GisSummaryStats {
     totalToilets: number
@@ -192,10 +193,10 @@ export function exportGisReportCsv(
     downloadCsv(csvContent, filename)
 }
 
-export function exportGisReportHtml(
+export function buildGisReportHtml(
     toilets: Toilet[],
     stats: GisSummaryStats
-) {
+): string {
     const validToilets = toilets.filter((t) => t.latitude != null && t.longitude != null)
     const dateStr = new Date().toLocaleDateString('uk-UA', { timeZone: 'Europe/Kyiv' })
 
@@ -206,8 +207,8 @@ export function exportGisReportHtml(
             const name = t.address || fallbackName
             return `
             <tr class="hover:bg-gray-50 transition-colors">
-                <td class="px-4 py-2 text-sm text-gray-900">${t.id || idx + 1}</td>
-                <td class="px-4 py-2 text-sm text-gray-700">${name}</td>
+                <td class="px-4 py-2 text-sm text-gray-900">${escapeHtml(t.id || idx + 1)}</td>
+                <td class="px-4 py-2 text-sm text-gray-700">${escapeHtml(name)}</td>
                 <td class="px-4 py-2 text-sm text-gray-600 font-mono text-right">${t.latitude?.toFixed(5)}</td>
                 <td class="px-4 py-2 text-sm text-gray-600 font-mono text-right">${t.longitude?.toFixed(5)}</td>
                 <td class="px-4 py-2 text-sm text-center">
@@ -276,16 +277,16 @@ export function exportGisReportHtml(
     </body>
     </html>`
 
-    // Функція завантаження (можна винести в утиліти)
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `gis_spatial_stats_${localFilenameDate()}.html`
-    document.body.appendChild(link)
-    link.click()
-    setTimeout(() => {
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
-    }, 100)
+    return html
+}
+
+export function exportGisReportHtml(
+    toilets: Toilet[],
+    stats: GisSummaryStats
+): void {
+    downloadFile(
+        buildGisReportHtml(toilets, stats),
+        `gis_spatial_stats_${localFilenameDate()}.html`,
+        'text/html;charset=utf-8;'
+    )
 }

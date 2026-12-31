@@ -1,16 +1,26 @@
 import { supabase } from '../supabase'
 
+// randomUUID is unavailable on the app's non-secure LAN development URL.
+const createToiletId = (): string => {
+    const bytes = crypto.getRandomValues(new Uint8Array(16))
+    bytes[6] = (bytes[6] & 0x0f) | 0x40
+    bytes[8] = (bytes[8] & 0x3f) | 0x80
+
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export const toiletService = {
     async addToilet(formData: any) {
-        let uploadedImageUrl = null
+        const toiletId = createToiletId()
+        let uploadedImagePath: string | null = null
 
         // 1. Завантажуємо фото в Storage прямо в корінь бакета
         if (formData.imageFile) {
             const fileExt = formData.imageFile.name.split('.').pop() || 'jpeg'
             const timestamp = Date.now()
 
-            // Зберігаємо в корінь без підпапок і суфіксів
-            const uploadPath = `${timestamp}_toilet.${fileExt}`
+            const uploadPath = `${toiletId}_${timestamp}_toilet.${fileExt}`
 
             const { error: uploadError } = await supabase.storage
                 .from('toilet-photos')
@@ -18,16 +28,12 @@ export const toiletService = {
 
             if (uploadError) throw new Error('Не вдалося завантажити фотографію у сховище.')
 
-            // Отримуємо публічний URL
-            const { data: publicUrlData } = supabase.storage
-                .from('toilet-photos')
-                .getPublicUrl(uploadPath)
-
-            uploadedImageUrl = publicUrlData.publicUrl
+            uploadedImagePath = uploadPath
         }
 
         // 2. Формуємо дані для таблиці toilets
         const toiletData = {
+            id: toiletId,
             type: formData.type,
             latitude: formData.coords[0],
             longitude: formData.coords[1],
@@ -42,21 +48,19 @@ export const toiletService = {
         }
 
         // 3. Записуємо туалет
-        const { data: newToilet, error: toiletError } = await supabase
+        const { error: toiletError } = await supabase
             .from('toilets')
             .insert(toiletData)
-            .select()
-            .single()
 
         if (toiletError) throw toiletError
 
         // 4. Записуємо фото в таблицю toilet_images
-        if (uploadedImageUrl && newToilet) {
+        if (uploadedImagePath) {
             const { error: imageError } = await supabase
                 .from('toilet_images')
                 .insert({
-                    toilet_id: newToilet.id,
-                    image_url: uploadedImageUrl
+                    toilet_id: toiletId,
+                    image_url: uploadedImagePath
                 })
 
             if (imageError) {
@@ -64,14 +68,28 @@ export const toiletService = {
             }
         }
 
-        return newToilet
+        return { id: toiletId }
     },
 
     async fetchApprovedToilets() {
         const { data, error } = await supabase
             .from('toilets')
             .select(`
-                *,
+                id,
+                created_at,
+                type,
+                status,
+                latitude,
+                longitude,
+                address,
+                work_hours,
+                price,
+                stalls_count,
+                urinals_count,
+                has_wheelchair_accessible,
+                is_lock_broken,
+                has_washbasin,
+                location_hint,
                 toilet_images (
                   image_url
                 )
@@ -150,7 +168,7 @@ export const toiletService = {
             .from('toilet-photos')
             .getPublicUrl(fileName)
 
-        const newImageUrl = publicUrlData.publicUrl
+        const newImagePath = fileName
 
         // 3. Зберігаємо посилання в БД
         const { data: existingImages } = await supabase
@@ -159,12 +177,12 @@ export const toiletService = {
             .eq('toilet_id', toiletId)
 
         if (existingImages && existingImages.length > 0) {
-            await supabase.from('toilet_images').update({ image_url: newImageUrl }).eq('id', existingImages[0].id)
+            await supabase.from('toilet_images').update({ image_url: newImagePath }).eq('id', existingImages[0].id)
         } else {
-            await supabase.from('toilet_images').insert({ toilet_id: toiletId, image_url: newImageUrl })
+            await supabase.from('toilet_images').insert({ toilet_id: toiletId, image_url: newImagePath })
         }
 
-        return newImageUrl
+        return publicUrlData.publicUrl
     },
 
     async deleteToilet(id: string, imageUrls: string[] = []) {
