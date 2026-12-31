@@ -13,7 +13,8 @@ VALUES (
     true,
     5242880,
     ARRAY['image/jpeg', 'image/png', 'image/webp']
-);
+)
+ON CONFLICT (id) DO NOTHING;
 
 -- Public submissions may upload photos. Row-level guards from the preceding
 -- migration still restrict updates and deletes in this bucket to admins.
